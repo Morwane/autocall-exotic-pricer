@@ -17,11 +17,12 @@ from .blackscholes import bs_price
 
 @dataclass
 class Autocall:
-    S0: float = 100.0
+    S0: float = 100.0                  # CURRENT spot (varied to get the value profile)
+    initial: float = 100.0             # fixing level at inception (barriers are set off this)
     maturity: int = 3                  # years
     obs_per_year: int = 1
-    autocall_barrier: float = 1.00     # × S0
-    protection_barrier: float = 0.60   # × S0 (capital protection floor)
+    autocall_barrier: float = 1.00     # × initial (FIXED level)
+    protection_barrier: float = 0.60   # × initial (FIXED capital-protection floor)
     coupon: float = 0.08               # per year, paid on autocall / scaled by periods elapsed
 
     @property
@@ -41,8 +42,8 @@ def price_autocall(prod: Autocall, mkt: Market, n_paths=200_000, seed=0):
     times = prod.times
     S = simulate_gbm(prod.S0, mkt.r, mkt.q, mkt.sigma, times, n_paths, seed)
     n, m = S.shape
-    ac_lvl = prod.autocall_barrier * prod.S0
-    pb_lvl = prod.protection_barrier * prod.S0
+    ac_lvl = prod.autocall_barrier * prod.initial          # FIXED levels (off inception fixing)
+    pb_lvl = prod.protection_barrier * prod.initial
     coupon_per = prod.coupon / prod.obs_per_year
 
     pv = np.zeros(n)
@@ -65,7 +66,7 @@ def price_autocall(prod: Autocall, mkt: Market, n_paths=200_000, seed=0):
     above = surv & (final >= pb_lvl)
     below = surv & (final < pb_lvl)
     pv[above] = 100.0 * np.exp(-mkt.r * T)
-    pv[below] = 100.0 * (final[below] / prod.S0) * np.exp(-mkt.r * T)
+    pv[below] = 100.0 * (final[below] / prod.initial) * np.exp(-mkt.r * T)   # 1:1 downside off fixing
     ac_date[surv] = T
 
     price = pv.mean()

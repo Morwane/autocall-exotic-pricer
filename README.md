@@ -25,13 +25,15 @@ Autocalls are the most-sold equity structured product. Pricing one means underst
 | Total autocall probability | 66% |
 | Expected life | 1.9 years |
 | Probability of capital loss | 7.5% |
-| Delta | ≈ 0 near the barrier |
+| Delta | **+0.39** (long the underlying) |
+| Gamma | −0.02 (short gamma) |
 | **Vega** | **−0.60 / vol pt** (short volatility) |
 
+![How the autocall works](docs/assets/sample_paths.png)
 ![Autocall probability](docs/assets/autocall_probability.png)
 ![Greeks profile](docs/assets/greeks_profile.png)
 
-The **negative vega** is the signature of the trade: the investor is short a down-and-in put, so rising volatility hurts them. The payoff distribution shows the characteristic left tail (capital loss in deep sell-offs):
+The risk signature is textbook: **positive delta** (long equity), **negative gamma & vega** (short optionality — the investor sold a down-and-in put, so rising volatility hurts them). The payoff distribution shows the characteristic left tail (capital loss in deep sell-offs):
 
 ![Payoff distribution](docs/assets/payoff_distribution.png)
 

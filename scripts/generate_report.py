@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 
 from src.pricer import Autocall, Market, price_autocall, _with, price_vanilla_mc
 from src.blackscholes import bs_price
+from src.mc import simulate_gbm
 
 ASSETS, REPORTS = REPO / "docs" / "assets", REPO / "reports"
 ASSETS.mkdir(parents=True, exist_ok=True)
@@ -86,6 +87,37 @@ def main():
     ax.set_title("Distribution of Discounted Payoffs (note the left tail = capital loss)", fontweight="bold")
     ax.set_xlabel("discounted payoff (per 100)"); ax.set_ylabel("paths"); ax.legend(fontsize=8)
     fig.savefig(ASSETS / "payoff_distribution.png"); plt.close(fig)
+
+    # 6 — illustrative sample paths coloured by outcome (the "how it works" figure)
+    mt = [i / 12 for i in range(1, prod.maturity * 12 + 1)]
+    P = simulate_gbm(100, mkt.r, mkt.q, mkt.sigma, mt, 500, seed=42)
+    tg = np.array(mt)
+    obs = [int(round(t * 12)) - 1 for t in prod.times]
+    ac_lvl, pb_lvl = prod.autocall_barrier * 100, prod.protection_barrier * 100
+    outcome = np.array(["survive"] * len(P), dtype=object)
+    redeem = np.full(len(P), len(mt) - 1)
+    done = np.zeros(len(P), bool)
+    for oi in obs:
+        trig = (~done) & (P[:, oi] >= ac_lvl)
+        outcome[trig] = "autocall"; redeem[trig] = oi; done |= trig
+    outcome[(~done) & (P[:, -1] < pb_lvl)] = "loss"
+    colors = {"autocall": GREEN, "survive": BLUE, "loss": RED}
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    for k in range(70):
+        ri = redeem[k]
+        ax.plot(tg[:ri + 1], P[k, :ri + 1], color=colors[outcome[k]], lw=.6, alpha=.45)
+        if outcome[k] == "autocall":
+            ax.plot(tg[ri], P[k, ri], "o", color=GREEN, ms=4, alpha=.7)
+    ax.axhline(ac_lvl, color=GREEN, ls="--", lw=1.2, label="autocall 100 (early redeem)")
+    ax.axhline(pb_lvl, color=RED, ls="--", lw=1.2, label="protection 60 (capital at risk below)")
+    for t in prod.times:
+        ax.axvline(t, color="grey", ls=":", lw=.7)
+    sh = {k: (outcome == k).mean() for k in colors}
+    ax.set_title(f"How the autocall works — paths by outcome  "
+                 f"(autocall {sh['autocall']:.0%} · survive {sh['survive']:.0%} · loss {sh['loss']:.0%})",
+                 fontweight="bold")
+    ax.set_xlabel("years"); ax.set_ylabel("underlying level"); ax.legend(loc="upper left", fontsize=8)
+    fig.savefig(ASSETS / "sample_paths.png"); plt.close(fig)
 
     print(f"Figures → {ASSETS}")
 
