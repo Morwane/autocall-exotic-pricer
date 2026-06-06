@@ -45,6 +45,8 @@ Fair-value sensitivity — higher vol lowers it (short the put), higher coupon r
 
 ![Sensitivity](docs/assets/sensitivity_table.png)
 
+**Skew impact (why flat vol is optimistic).** The embedded short is a **60%-strike down-and-in put** — deep OTM. Under the equity index **volatility skew**, that strike trades several points *above* ATM vol (often ~+5–8 vol pts). Re-reading the table at a skew-consistent downside vol (~25%) gives a fair value near **95 vs ~98 at flat 20%** — so a flat-vol model **overstates fair value by ~3 points** (and understates the put the investor is short). A production desk prices the downside on the **full skew / a local-stochastic-vol model**; this MC uses flat Black-Scholes and is therefore an upper bound on fair value — stated openly.
+
 ## Engine validation (the credibility layer)
 
 A pricer is only as good as its validation. This MC engine is checked against references:
