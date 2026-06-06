@@ -119,7 +119,25 @@ def main():
     ax.set_xlabel("years"); ax.set_ylabel("underlying level"); ax.legend(loc="upper left", fontsize=8)
     fig.savefig(ASSETS / "sample_paths.png"); plt.close(fig)
 
-    print(f"Figures → {ASSETS}")
+    # 7 — sensitivity table (price per 100 vs vol / coupon / protection barrier)
+    def fv(p, mk):
+        return price_autocall(p, mk, 120_000, seed=5)["price"]
+    base = fv(prod, mkt)
+    rows = []
+    for s in (0.15, 0.20, 0.25, 0.30):
+        rows.append((f"Volatility {s:.0%}" + (" (base)" if s == mkt.sigma else ""), fv(prod, Market(mkt.r, mkt.q, s))))
+    for cpn in (0.06, 0.08, 0.10):
+        rows.append((f"Coupon {cpn:.0%}/yr" + (" (base)" if cpn == prod.coupon else ""), fv(_with(prod, coupon=cpn), mkt)))
+    for pb in (0.50, 0.60, 0.70):
+        rows.append((f"Protection {pb:.0%}" + (" (base)" if pb == prod.protection_barrier else ""), fv(_with(prod, protection_barrier=pb), mkt)))
+    fig, ax = plt.subplots(figsize=(6.2, 4.2)); ax.axis("off")
+    tbl = ax.table(cellText=[[f"{v:.2f}"] for _, v in rows],
+                   rowLabels=[k for k, _ in rows], colLabels=["Fair value /100"],
+                   cellLoc="center", loc="center")
+    tbl.auto_set_font_size(False); tbl.set_fontsize(9.5); tbl.scale(1, 1.45)
+    ax.set_title("Autocall fair-value sensitivity", fontweight="bold", pad=12)
+    fig.savefig(ASSETS / "sensitivity_table.png", bbox_inches="tight"); plt.close(fig)
+    print(f"Figures → {ASSETS}  | base fair value {base:.2f}, issuer margin vs par {100-base:.2f}")
 
     # pricing note
     g_price = price_autocall(prod, mkt, 300_000)
@@ -133,6 +151,14 @@ def main():
         f"- Total autocall probability **{g_price['total_autocall_prob']:.0%}**; expected life "
         f"**{g_price['expected_life']:.1f}y**; probability of capital loss **{g_price['prob_capital_loss']:.0%}**.",
         "- **Negative vega**: the investor is short volatility (short a down-and-in put) — long-vol hurts them.",
+        "", "## Desk note — what the client really buys & issuer margin",
+        f"- **Fair value {base:.2f}** vs **par 100** → an issuer margin of ~**{100-base:.1f} points** (~{(100-base):.1f}%), "
+        "the desk's compensation for structuring, hedging and distribution.",
+        "- The investor is effectively **long a conditional coupon stream and short a down-and-in put**: they "
+        "sell crash protection (negative vega/gamma) in exchange for an above-market coupon.",
+        "", "## Sensitivity (fair value per 100)",
+        "Higher vol lowers the value (short the put); higher coupon raises it; a deeper (lower) protection barrier raises it.",
+        "", "![Sensitivity](docs/assets/sensitivity_table.png)",
         "", "## Engine validation",
         f"- MC 1y ATM call converges to Black-Scholes ({bs:.3f}); see `mc_convergence.png`.",
         "- Down-and-in + down-and-out put = vanilla put (barrier parity, tested).", "",

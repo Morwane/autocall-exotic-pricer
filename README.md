@@ -37,6 +37,14 @@ The risk signature is textbook: **positive delta** (long equity), **negative gam
 
 ![Payoff distribution](docs/assets/payoff_distribution.png)
 
+## Desk view — what the client buys & issuer margin
+
+The product prices at a **fair value of ≈ 98 vs par 100**, i.e. an **issuer margin of ~2 points** — the desk's compensation for structuring, hedging and distribution. The investor is effectively **long a conditional coupon stream and short a down-and-in put**: they *sell* crash protection (negative vega/gamma) for an above-market coupon.
+
+Fair-value sensitivity — higher vol lowers it (short the put), higher coupon raises it, a deeper protection barrier raises it:
+
+![Sensitivity](docs/assets/sensitivity_table.png)
+
 ## Engine validation (the credibility layer)
 
 A pricer is only as good as its validation. This MC engine is checked against references:

@@ -8,6 +8,15 @@ Market: r=3.0%, q=2.0%, vol=20%.
 - Total autocall probability **66%**; expected life **1.9y**; probability of capital loss **7%**.
 - **Negative vega**: the investor is short volatility (short a down-and-in put) — long-vol hurts them.
 
+## Desk note — what the client really buys & issuer margin
+- **Fair value 98.02** vs **par 100** → an issuer margin of ~**2.0 points** (~2.0%), the desk's compensation for structuring, hedging and distribution.
+- The investor is effectively **long a conditional coupon stream and short a down-and-in put**: they sell crash protection (negative vega/gamma) in exchange for an above-market coupon.
+
+## Sensitivity (fair value per 100)
+Higher vol lowers the value (short the put); higher coupon raises it; a deeper (lower) protection barrier raises it.
+
+![Sensitivity](docs/assets/sensitivity_table.png)
+
 ## Engine validation
 - MC 1y ATM call converges to Black-Scholes (8.266); see `mc_convergence.png`.
 - Down-and-in + down-and-out put = vanilla put (barrier parity, tested).
