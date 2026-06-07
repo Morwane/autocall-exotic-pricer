@@ -38,7 +38,7 @@ def test_barrier_in_out_parity():
 
 
 def test_autocall_price_sensible():
-    res = price_autocall(Autocall(), Market(), n_paths=100_000)
+    res = price_autocall(Autocall(), Market(), n_paths=40_000)
     assert 80 < res["price"] < 120                  # near par
     assert 0.0 <= res["total_autocall_prob"] <= 1.0
     assert 0.0 <= res["prob_capital_loss"] <= 1.0
@@ -46,12 +46,12 @@ def test_autocall_price_sensible():
 
 def test_autocall_coupon_monotonic():
     """Higher coupon → higher value to the investor."""
-    lo = price_autocall(Autocall(coupon=0.05), Market(), n_paths=100_000, seed=3)["price"]
-    hi = price_autocall(Autocall(coupon=0.12), Market(), n_paths=100_000, seed=3)["price"]
+    lo = price_autocall(Autocall(coupon=0.05), Market(), n_paths=40_000, seed=3)["price"]
+    hi = price_autocall(Autocall(coupon=0.12), Market(), n_paths=40_000, seed=3)["price"]
     assert hi > lo
 
 
 def test_autocall_vega_negative():
     """The investor is short a down-and-in put → long vol hurts them (negative vega)."""
-    g = greeks(Autocall(), Market(), n_paths=120_000)
+    g = greeks(Autocall(), Market(), n_paths=40_000)
     assert g["vega"] < 0

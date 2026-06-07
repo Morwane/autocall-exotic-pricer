@@ -3,10 +3,12 @@
 Athena autocall (the bread-and-butter equity structured product):
   - Notional 100, maturity N years, annual autocall observations.
   - At each obs i: if S(tᵢ) ≥ autocall_barrier·S0 → redeem early at 100·(1 + coupon·i).
-  - If it survives to maturity:
-        S(T) ≥ protection_barrier·S0  → redeem at 100 (capital returned)
-        S(T) <  protection_barrier·S0  → redeem at 100·S(T)/S0  (1:1 downside)
-The investor is long a coupon stream + short a down-and-in put → the classic payoff.
+  - If it survives to maturity, the investor is short an AMERICAN down-and-in put
+    (barrier = protection_barrier, strike = initial), monitored along the daily path:
+        knock-in if min S over life ≤ protection_barrier·initial
+        not knocked in (or final ≥ initial) → redeem at 100 (capital returned)
+        knocked in and final < initial      → redeem at 100·S(T)/initial (1:1 downside)
+The barrier is path-monitored (daily), not observed only at maturity.
 """
 from dataclasses import dataclass, field
 import numpy as np
@@ -20,15 +22,23 @@ class Autocall:
     S0: float = 100.0                  # CURRENT spot (varied to get the value profile)
     initial: float = 100.0             # fixing level at inception (barriers are set off this)
     maturity: int = 3                  # years
-    obs_per_year: int = 1
+    obs_per_year: int = 1              # autocall observation frequency
+    steps_per_year: int = 252          # path-monitoring resolution for the barrier (daily)
     autocall_barrier: float = 1.00     # × initial (FIXED level)
-    protection_barrier: float = 0.60   # × initial (FIXED capital-protection floor)
+    protection_barrier: float = 0.60   # × initial (FIXED, American down-and-in barrier)
     coupon: float = 0.08               # per year, paid on autocall / scaled by periods elapsed
+    final_coupon: bool = False         # pay accrued coupon at maturity if survived & not knocked in
 
     @property
-    def times(self):
-        n = self.maturity * self.obs_per_year
-        return [(i + 1) / self.obs_per_year for i in range(n)]
+    def grid_times(self):
+        n = self.maturity * self.steps_per_year
+        return [(i + 1) / self.steps_per_year for i in range(n)]
+
+    @property
+    def obs_indices(self):
+        # index in the daily grid for each annual autocall observation
+        per = self.steps_per_year // self.obs_per_year
+        return [(k + 1) * per - 1 for k in range(self.maturity * self.obs_per_year)]
 
 
 @dataclass
@@ -38,48 +48,50 @@ class Market:
     sigma: float = 0.20
 
 
-def price_autocall(prod: Autocall, mkt: Market, n_paths=200_000, seed=0):
-    times = prod.times
-    S = simulate_gbm(prod.S0, mkt.r, mkt.q, mkt.sigma, times, n_paths, seed)
-    n, m = S.shape
+def price_autocall(prod: Autocall, mkt: Market, n_paths=60_000, seed=0):
+    grid = prod.grid_times
+    S = simulate_gbm(prod.S0, mkt.r, mkt.q, mkt.sigma, grid, n_paths, seed)  # daily path
+    n = S.shape[0]
     ac_lvl = prod.autocall_barrier * prod.initial          # FIXED levels (off inception fixing)
     pb_lvl = prod.protection_barrier * prod.initial
     coupon_per = prod.coupon / prod.obs_per_year
+    obs_idx = prod.obs_indices
+    running_min = np.minimum.accumulate(S, axis=1)         # path min up to each step (for knock-in)
 
     pv = np.zeros(n)
     alive = np.ones(n, dtype=bool)
-    ac_date = np.full(n, np.nan)            # redemption time per path (for expected life)
-    ac_count = np.zeros(len(times))         # autocall probability by date
+    ac_date = np.full(n, np.nan)
+    ac_count = np.zeros(len(obs_idx))                      # autocall probability by observation
 
-    for i, t in enumerate(times):
-        trig = alive & (S[:, i] >= ac_lvl)
-        payoff = 100.0 * (1.0 + coupon_per * (i + 1))
-        pv[trig] = payoff * np.exp(-mkt.r * t)
+    for j, gi in enumerate(obs_idx):
+        t = grid[gi]
+        trig = alive & (S[:, gi] >= ac_lvl)
+        pv[trig] = 100.0 * (1.0 + coupon_per * (j + 1)) * np.exp(-mkt.r * t)
         ac_date[trig] = t
-        ac_count[i] = trig.mean()
+        ac_count[j] = trig.mean()
         alive &= ~trig
 
-    # survivors to maturity
-    T = times[-1]
+    # survivors to maturity — short AMERICAN down-and-in put (barrier monitored on the path)
+    T = grid[-1]
     final = S[:, -1]
     surv = alive
-    above = surv & (final >= pb_lvl)
-    below = surv & (final < pb_lvl)
-    pv[above] = 100.0 * np.exp(-mkt.r * T)
-    pv[below] = 100.0 * (final[below] / prod.initial) * np.exp(-mkt.r * T)   # 1:1 downside off fixing
+    knocked_in = surv & (running_min[:, -1] <= pb_lvl)     # breached anytime over life
+    loss = knocked_in & (final < prod.initial)             # DI put in the money
+    safe = surv & ~loss
+    final_cpn = (1.0 + prod.coupon * prod.maturity) if prod.final_coupon else 1.0
+    pv[safe] = 100.0 * final_cpn * np.exp(-mkt.r * T)
+    pv[loss] = 100.0 * (final[loss] / prod.initial) * np.exp(-mkt.r * T)   # 1:1 downside
     ac_date[surv] = T
 
-    price = pv.mean()
-    se = pv.std(ddof=1) / np.sqrt(n)
     return {
-        "price": float(price), "se": float(se),
+        "price": float(pv.mean()), "se": float(pv.std(ddof=1) / np.sqrt(n)),
         "autocall_prob_by_date": ac_count, "total_autocall_prob": float(ac_count.sum()),
-        "prob_capital_loss": float(below.mean()), "expected_life": float(np.nanmean(ac_date)),
-        "pv_paths": pv,
+        "prob_capital_loss": float(loss.mean()), "prob_knock_in": float(knocked_in.mean()),
+        "expected_life": float(np.nanmean(ac_date)), "pv_paths": pv,
     }
 
 
-def greeks(prod: Autocall, mkt: Market, n_paths=200_000, seed=0):
+def greeks(prod: Autocall, mkt: Market, n_paths=40_000, seed=0):
     """Bump-and-revalue with common random numbers (same seed) → stable greeks."""
     base = price_autocall(prod, mkt, n_paths, seed)["price"]
     # delta: bump S0 ±1% (common random numbers via fixed seed)

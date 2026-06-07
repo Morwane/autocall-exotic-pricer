@@ -14,8 +14,8 @@ mkt = Market(r=0.03, q=0.02, sigma=0.20)
 
 
 def main():
-    res = price_autocall(prod, mkt, n_paths=400_000)
-    g = greeks(prod, mkt, n_paths=200_000)
+    res = price_autocall(prod, mkt, n_paths=60_000)
+    g = greeks(prod, mkt, n_paths=40_000)
     print("=" * 70)
     print("ATHENA AUTOCALL — Monte-Carlo pricing")
     print(f"  S0={prod.S0}  maturity={prod.maturity}y  autocall@{prod.autocall_barrier:.0%}  "
@@ -26,7 +26,8 @@ def main():
     print(f"  Greeks:  delta {g['delta']:+.3f} | gamma {g['gamma']:+.4f} | "
           f"vega {g['vega']:+.3f}/volpt | rho {g['rho']:+.3f}/10bp")
     print(f"  Total autocall probability: {res['total_autocall_prob']:.1%}")
-    print(f"  Prob. capital loss at maturity: {res['prob_capital_loss']:.1%}")
+    print(f"  Prob. barrier knock-in (path-monitored): {res['prob_knock_in']:.1%}")
+    print(f"  Prob. capital loss: {res['prob_capital_loss']:.1%}")
     print(f"  Expected life: {res['expected_life']:.2f} years")
     print("  Autocall probability by year:")
     for i, p in enumerate(res["autocall_prob_by_date"], 1):

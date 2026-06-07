@@ -4,12 +4,12 @@ Product: S0=100, 3y, annual autocall@100%, protection@60%, coupon 8%/y.
 Market: r=3.0%, q=2.0%, vol=20%.
 
 ## Result
-- **Fair value ≈ 98.02** per 100 notional (MC SE 0.03).
-- Total autocall probability **66%**; expected life **1.9y**; probability of capital loss **7%**.
+- **Fair value ≈ 96.23** per 100 notional (MC SE 0.06).
+- Total autocall probability **66%**; expected life **1.9y**; probability of capital loss **14%**.
 - **Negative vega**: the investor is short volatility (short a down-and-in put) — long-vol hurts them.
 
 ## Desk note — what the client really buys & issuer margin
-- **Fair value 98.02** vs **par 100** → an issuer margin of ~**2.0 points** (~2.0%), the desk's compensation for structuring, hedging and distribution.
+- **Fair value 96.27** vs **par 100** → an issuer margin of ~**3.7 points** (~3.7%), the desk's compensation for structuring, hedging and distribution.
 - The investor is effectively **long a conditional coupon stream and short a down-and-in put**: they sell crash protection (negative vega/gamma) in exchange for an above-market coupon.
 
 ## Sensitivity (fair value per 100)

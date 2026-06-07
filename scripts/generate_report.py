@@ -21,7 +21,7 @@ plt.rcParams.update({"figure.dpi": 130, "savefig.dpi": 130, "axes.grid": True,
 BLUE, RED, GREEN = "#1f5fa8", "#c0392b", "#27ae60"
 
 prod, mkt = Autocall(), Market()
-NP = 60_000
+NP = 40_000
 
 
 def main():
@@ -56,7 +56,7 @@ def main():
     fig.savefig(ASSETS / "greeks_profile.png"); plt.close(fig)
 
     # 3 — autocall probability by year
-    res = price_autocall(prod, mkt, 300_000)
+    res = price_autocall(prod, mkt, 100_000)
     fig, ax = plt.subplots(figsize=(7, 3.6))
     yrs = [f"Y{i+1}" for i in range(len(res["autocall_prob_by_date"]))]
     ax.bar(yrs, res["autocall_prob_by_date"] * 100, color=BLUE, alpha=.85)
@@ -92,7 +92,8 @@ def main():
     mt = [i / 12 for i in range(1, prod.maturity * 12 + 1)]
     P = simulate_gbm(100, mkt.r, mkt.q, mkt.sigma, mt, 500, seed=42)
     tg = np.array(mt)
-    obs = [int(round(t * 12)) - 1 for t in prod.times]
+    obs_years = [(k + 1) / prod.obs_per_year for k in range(prod.maturity * prod.obs_per_year)]
+    obs = [int(round(t * 12)) - 1 for t in obs_years]
     ac_lvl, pb_lvl = prod.autocall_barrier * 100, prod.protection_barrier * 100
     outcome = np.array(["survive"] * len(P), dtype=object)
     redeem = np.full(len(P), len(mt) - 1)
@@ -110,7 +111,7 @@ def main():
             ax.plot(tg[ri], P[k, ri], "o", color=GREEN, ms=4, alpha=.7)
     ax.axhline(ac_lvl, color=GREEN, ls="--", lw=1.2, label="autocall 100 (early redeem)")
     ax.axhline(pb_lvl, color=RED, ls="--", lw=1.2, label="protection 60 (capital at risk below)")
-    for t in prod.times:
+    for t in obs_years:
         ax.axvline(t, color="grey", ls=":", lw=.7)
     sh = {k: (outcome == k).mean() for k in colors}
     ax.set_title(f"How the autocall works — paths by outcome  "
@@ -121,7 +122,7 @@ def main():
 
     # 7 — sensitivity table (price per 100 vs vol / coupon / protection barrier)
     def fv(p, mk):
-        return price_autocall(p, mk, 120_000, seed=5)["price"]
+        return price_autocall(p, mk, 60_000, seed=5)["price"]
     base = fv(prod, mkt)
     rows = []
     for s in (0.15, 0.20, 0.25, 0.30):
@@ -140,7 +141,7 @@ def main():
     print(f"Figures → {ASSETS}  | base fair value {base:.2f}, issuer margin vs par {100-base:.2f}")
 
     # pricing note
-    g_price = price_autocall(prod, mkt, 300_000)
+    g_price = price_autocall(prod, mkt, 100_000)
     L = [
         "# Athena Autocall — Pricing Note", "",
         f"Product: S0=100, {prod.maturity}y, annual autocall@{prod.autocall_barrier:.0%}, "
